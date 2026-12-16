@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#073f48"><title>AquaSense | Smart Water Quality</title>
+    <link rel="stylesheet" href="css/style.css"></head>
+  <body>
+    <header class="top">
+      <div class="top-inner">
+        <div class="brand">
+          <div class="logo"><svg width="27" height="30" viewBox="0 0 28 32" fill="none" aria-hidden="true"><path d="M14 2C10 9 3 15 3 21a11 11 0 0022 0C25 15 18 9 14 2Z" stroke="#b0f1eb" stroke-width="2.2"/><path d="M7 22c3-4 6 3 10 0s5-2 6-2" stroke="#b0f1eb" stroke-width="2" stroke-linecap="round"/></svg></div>
+          <div><b>AquaSense</b><small>SMART WATER QUALITY MONITORING</small></div>
+        </div>
+        <div class="top-tag">AIoT &nbsp; / &nbsp; ESP32 + Fuzzy Mamdani</div>
+      </div>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <div class="eyebrow">Dashboard pemantauan</div>
+          <h1>Kualitas air, dalam satu tampilan.</h1>
+          <p class="muted">Simulasi pH dan kekeruhan air dengan inferensi Fuzzy Logic Mamdani.</p>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Mode dashboard"><button id="demo" role="tab" aria-selected="true" aria-controls="controls">Simulation</button><button id="live" role="tab" aria-selected="false" aria-controls="livepanel">IoT Live</button></div>
+      </div>
+      <section class="panel" id="controls" role="tabpanel" aria-labelledby="demo">
+        <div class="panelhead">
+          <h2>Simulasi sensor</h2><span class="chip ok"><span class="dot"></span>Simulasi lokal</span></div>
+        <div class="controls">
+          <div class="control"><label for="ph">pH <output id="phout">7.00</output></label><input id="ph" type="range" min="0" max="14" step="0.1" value="7">
+            <div class="range-ends"><span>0 · Asam</span><span>7 · Netral</span><span>14 · Basa</span></div>
+          </div>
+          <div class="control"><label for="ntu">Turbidity <output id="ntuout">10 NTU</output></label><input id="ntu" type="range" min="0" max="600" step="1" value="10">
+            <div class="range-ends"><span>0 NTU</span><span>600 NTU</span></div>
+          </div>
+        </div>
+        <div class="presets"><button class="btn" data-ph="7" data-ntu="10">Normal</button><button class="btn" data-ph="6" data-ntu="10">pH rendah</button><button class="btn" data-ph="3" data-ntu="10">Asam ekstrem</button><button class="btn" data-ph="12" data-ntu="10">Basa ekstrem</button><button class="btn" data-ph="7" data-ntu="75">Keruh sedang</button><button class="btn" data-ph="7" data-ntu="250">Keruh tinggi</button></div>
+      </section>
+      <section class="panel" id="livepanel" role="tabpanel" aria-labelledby="live" hidden>
+        <div class="panelhead">
+          <h2>Koneksi perangkat IoT</h2><span class="chip" id="connection" role="status">Belum terhubung</span></div>
+        <p class="muted">Jalankan simulasi Wokwi, pastikan Serial Monitor menampilkan MQTT connected, lalu hubungkan dashboard.</p>
+        <div class="fields">
+          <div class="field"><label for="broker">Broker WebSocket</label><input id="broker" value="wss://broker.hivemq.com:8884/mqtt" spellcheck="false"></div>
+          <div class="field"><label for="topic">MQTT topic</label><input id="topic" value="aquasense/fishpond/uas-7f3a92-fuzzy-v1/telemetry" spellcheck="false"></div>
+        </div>
+        <div class="actions"><button class="btn primary" id="connect">Hubungkan</button><button class="btn" id="disconnect">Putuskan</button></div>
+        <p id="error" class="error" role="alert"></p>
+        <p class="muted">Broker publik untuk demonstrasi. Jangan kirim data pribadi.</p>
+      </section>
+      <div class="stats">
+        <article class="tile">
+          <div class="kicker">pH air</div>
+          <div class="metric" id="pval">—</div>
+          <div class="muted" id="pnote">Rentang simulasi 0–14</div>
+        </article>
+        <article class="tile">
+          <div class="kicker">Kekeruhan</div>
+          <div class="metric" id="tval">—</div>
+          <div class="muted" id="tnote">Rentang 0–600 NTU</div>
+        </article>
+        <article class="tile">
+          <div class="kicker">Status kualitas air</div>
+          <div class="metric" id="status" aria-live="polite">—</div>
+          <div class="muted" id="stamp">Menunggu input</div>
+        </article>
+        <article class="tile">
+          <div class="kicker">Skor risiko fuzzy</div>
+          <div class="metric" id="score">—</div>
+          <div class="progress"><i id="risk"></i></div>
+          <div class="muted">Skala 0–100, bukan probabilitas</div>
+        </article>
+      </div>
+      <div class="two">
+        <section class="panel">
+          <div class="panelhead">
+            <h2>Tren pembacaan sensor</h2><span class="muted" id="count">0 data</span></div>
+          <div class="chart-grid">
+            <div class="chart">
+              <h3>pH</h3><svg id="phchart" viewBox="0 0 320 150" role="img" aria-label="Grafik riwayat pH"></svg></div>
+            <div class="chart">
+              <h3>Turbidity (NTU)</h3><svg id="ntuchart" viewBox="0 0 320 150" role="img" aria-label="Grafik riwayat kekeruhan"></svg></div>
+          </div>
+          <p class="muted" id="trendnote">30 pembacaan terakhir dari mode aktif.</p>
+        </section>
+        <section class="panel">
+          <div class="panelhead">
+            <h2>Indikator perangkat</h2><span class="chip" id="verified">Simulasi</span></div>
+          <div class="leds" id="leds">
+            <div><i style="--c:#16a34a"></i><span>Baik</span></div>
+            <div><i style="--c:#eab308"></i><span>Waspada</span></div>
+            <div><i style="--c:#dc2626"></i><span>Buruk</span></div>
+          </div>
+          <div class="bar-row"><span>Buzzer (indikator logika)</span><strong id="buzzer">—</strong></div>
+          <div class="advice">
+            <h3>Rekomendasi tindakan</h3>
+            <ul id="advice">
+              <li>Menunggu input.</li>
+            </ul>
+          </div>
+        </section>
+      </div>
+      <section class="panel">
+        <div class="panelhead">
+          <h2>Analisis Fuzzy Mamdani</h2><span class="muted">MIN–MAX · Centroid · 15 aturan</span></div>
+        <div class="fuzzy-grid">
+          <div>
+            <h3>Derajat aktivasi output</h3>
+            <div id="activations"></div>
+            <p class="muted">Nilai 0–1 menunjukkan derajat aktivasi, bukan probabilitas.</p>
+            <details>
+              <summary>Keanggotaan input</summary>
+              <div id="members" style="margin-top:12px"></div>
+            </details>
+          </div>
+          <div>
+            <h3>Kurva agregasi dan centroid</h3><svg id="curve" class="curve" viewBox="0 0 520 180" role="img" aria-label="Kurva agregasi output fuzzy"></svg>
+            <div class="legend"><span>Hijau: Baik</span><span>Kuning: Waspada</span><span>Merah: Buruk</span><span>Garis vertikal: centroid</span></div>
+          </div>
+        </div>
+        <details class="method">
+          <summary>Lihat cara kerja dan 15 aturan fuzzy</summary>
+          <p>Fuzzifikasi menghitung derajat keanggotaan pH dan NTU. Setiap aturan menggunakan MIN untuk AND, kemudian hasilnya digabung dengan MAX. Centroid mengubah kurva output menjadi skor risiko. Skor di bawah 33 = Baik, 33 hingga kurang dari 67 = Waspada, dan 67 ke atas = Buruk.</p>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>pH / NTU</th>
+                  <th>Rendah</th>
+                  <th>Sedang</th>
+                  <th>Tinggi</th>
+                </tr>
+              </thead>
+              <tbody id="rules"></tbody>
+            </table>
+          </div>
+          <p class="muted">Aturan dan ambang ini dirancang untuk simulasi UAS, bukan standar kualitas air universal.</p>
+        </details>
+      </section>
+      <section class="panel">
+        <div class="panelhead">
+          <h2>Riwayat pembacaan</h2>
+          <div class="actions" style="margin:0"><button class="btn" id="reset">Hapus riwayat</button><button class="btn primary" id="export">Ekspor CSV</button></div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>pH</th>
+                <th>NTU</th>
+                <th>Risiko</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="muted">Riwayat per mode, maksimal 500 pembacaan dalam sesi browser. Data tidak disimpan ke server.</p>
+      </section>
+      <footer>AquaSense · Proyek UAS AIoT · ESP32 virtual / Wokwi. Prototipe simulasi dua parameter, bukan alat ukur fisik atau penentu keamanan air. Inferensi live dilakukan pada ESP32 dan diperiksa ulang pada dashboard.</footer>
+    </main>
+    <script src="js/fuzzy.js"></script>
+    <script src="js/mqtt.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
